@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora de Correlacion</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Source+Serif+4:ital,wght@0,300;0,400;0,600;1,300&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #1a1a2e;
+  --paper: #faf7f2;
+  --cream: #f0ebe0;
+  --gold: #c9a84c;
+  --ok: #1e6b45;
+  --err: #8b1a1a;
+  --ok-bg: #e8f5ee;
+  --err-bg: #fdf0f0;
+  --muted: #6b6560;
+  --border: #d4c9b8;
+  --shadow: rgba(26,26,46,0.10);
+  --blue: #1a4fa0;
+  --blue-bg: #eef3ff;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Source Serif 4',Georgia,serif; background:var(--paper); color:var(--ink); min-height:100vh; padding-bottom:60px; }
+
+header { background:var(--ink); padding:28px 40px 24px; position:relative; overflow:hidden; }
+header::before { content:''; position:absolute; inset:0; background:repeating-linear-gradient(45deg,transparent,transparent 40px,rgba(201,168,76,0.04) 40px,rgba(201,168,76,0.04) 41px); }
+header::after { content:''; position:absolute; bottom:0; left:40px; right:40px; height:2px; background:linear-gradient(90deg,transparent,var(--gold),transparent); }
+.hi { max-width:960px; margin:0 auto; position:relative; }
+.tag { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--gold); letter-spacing:3px; text-transform:uppercase; margin-bottom:8px; opacity:.8; }
+h1 { font-family:'Playfair Display',serif; font-size:clamp(20px,3.5vw,32px); color:#fff; line-height:1.15; font-weight:700; }
+h1 em { color:var(--gold); font-style:italic; }
+.sub { margin-top:5px; font-size:13px; color:rgba(255,255,255,.5); font-style:italic; }
+.wrap { max-width:960px; margin:0 auto; padding:0 22px; }
+
+/* LAYOUT */
+.main-grid { display:grid; grid-template-columns:340px 1fr; gap:20px; margin-top:26px; }
+
+/* LEFT PANEL */
+.panel { background:#fff; border-radius:10px; box-shadow:0 3px 18px var(--shadow); border:1px solid var(--border); overflow:hidden; }
+.panel-head { background:var(--ink); padding:12px 18px; }
+.panel-head-title { font-family:'Playfair Display',serif; font-size:14px; font-weight:700; color:#fff; }
+.panel-head-sub { font-size:11px; color:rgba(255,255,255,.45); font-style:italic; margin-top:2px; }
+.panel-body { padding:18px; }
+
+/* TEXTAREA */
+.data-textarea {
+  width:100%; height:280px;
+  font-family:'JetBrains Mono',monospace; font-size:14px;
+  padding:12px 14px; border:2px solid var(--border); border-radius:7px;
+  background:#fafaf8; color:var(--ink); resize:vertical; outline:none;
+  line-height:1.7; transition:border .2s;
+}
+.data-textarea:focus { border-color:var(--gold); }
+.data-hint { font-size:11px; color:var(--muted); font-style:italic; margin-top:6px; }
+.data-count { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); text-align:right; margin-top:4px; }
+
+/* GENERATOR BOX */
+.gen-box { background:var(--cream); border-radius:7px; padding:14px; margin-top:14px; border:1px solid var(--border); }
+.gen-title { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:10px; }
+.gen-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; }
+.gen-label { font-size:12px; color:var(--ink); margin-bottom:4px; font-weight:600; }
+.gen-select { width:100%; font-family:'JetBrains Mono',monospace; font-size:12px; padding:7px 10px; border:1.5px solid var(--border); border-radius:5px; background:#fff; color:var(--ink); outline:none; cursor:pointer; }
+.gen-select:focus { border-color:var(--gold); }
+.gen-n-row { display:flex; gap:8px; align-items:center; margin-bottom:10px; }
+.gen-n-label { font-size:12px; color:var(--ink); font-weight:600; white-space:nowrap; }
+.gen-n-input { width:70px; font-family:'JetBrains Mono',monospace; font-size:13px; padding:6px 8px; border:1.5px solid var(--border); border-radius:5px; text-align:center; outline:none; }
+.gen-n-input:focus { border-color:var(--gold); }
+
+/* BUTTONS */
+.btn-row { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+.btn-calc { font-family:'Playfair Display',serif; font-size:15px; font-weight:700; color:var(--ink); background:var(--gold); border:none; border-radius:7px; padding:12px 0; width:100%; cursor:pointer; transition:all .2s; box-shadow:0 2px 8px rgba(201,168,76,.3); }
+.btn-calc:hover { background:#b8953e; transform:translateY(-1px); }
+.btn-calc:active { transform:translateY(0); }
+.btn-gen-data { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; color:#fff; background:var(--blue); border:none; border-radius:6px; padding:9px 14px; cursor:pointer; transition:all .2s; flex:1; }
+.btn-gen-data:hover { background:#133d80; transform:translateY(-1px); }
+.btn-clear { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; color:var(--muted); background:transparent; border:1.5px solid var(--border); border-radius:6px; padding:9px 14px; cursor:pointer; transition:all .2s; }
+.btn-clear:hover { color:var(--err); border-color:var(--err); }
+
+/* RIGHT PANEL — RESULTS */
+.results-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; min-height:320px; color:var(--muted); font-style:italic; font-size:15px; }
+.results-empty .big { font-size:48px; margin-bottom:14px; opacity:.25; }
+
+.error-alert { background:var(--err-bg); border:1px solid #e8b4b4; border-left:4px solid var(--err); border-radius:7px; padding:14px 18px; margin-bottom:16px; display:none; }
+.error-alert-title { font-family:'Playfair Display',serif; font-weight:700; color:var(--err); margin-bottom:4px; }
+.error-alert-msg { font-size:13px; color:#555; }
+
+/* SUMMARY BAR */
+.summary-bar { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+.summ-item { background:var(--cream); border-radius:7px; padding:10px 14px; border:1px solid var(--border); }
+.summ-key { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:600; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-bottom:3px; }
+.summ-val { font-family:'JetBrains Mono',monospace; font-size:17px; font-weight:600; color:var(--ink); }
+
+/* CORR CARDS */
+.corr-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:16px; }
+.corr-card { border-radius:8px; border:1px solid var(--border); overflow:hidden; }
+.corr-card-head { padding:10px 14px; }
+.corr-card-head.pearson  { background:#1a1a2e; }
+.corr-card-head.spearman { background:#1e4a6b; }
+.corr-card-head.kendall  { background:#2d1a4e; }
+.corr-card-name { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:rgba(255,255,255,.6); margin-bottom:2px; }
+.corr-card-full { font-family:'Playfair Display',serif; font-size:13px; font-weight:700; color:#fff; font-style:italic; }
+.corr-card-body { padding:14px; background:#fff; }
+.corr-val { font-family:'JetBrains Mono',monospace; font-size:28px; font-weight:600; margin-bottom:8px; }
+.corr-pval { font-size:12px; color:var(--muted); margin-bottom:8px; font-family:'JetBrains Mono',monospace; }
+.corr-pval span { font-weight:600; }
+
+/* DECISION BADGE */
+.decision { display:inline-flex; align-items:center; gap:5px; font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:600; letter-spacing:.5px; padding:4px 10px; border-radius:20px; }
+.decision.acepta { background:var(--ok-bg); color:var(--ok); border:1px solid #a3d4b9; }
+.decision.rechaza { background:var(--err-bg); color:var(--err); border:1px solid #e8b4b4; }
+
+/* STRENGTH BADGE */
+.strength { display:inline-flex; align-items:center; gap:5px; font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:600; padding:4px 10px; border-radius:20px; margin-top:6px; }
+.strength.alta   { background:#fff3e0; color:#b45309; border:1px solid #f9c26e; }
+.strength.media  { background:#e0f0ff; color:#1a4fa0; border:1px solid #90bef5; }
+.strength.baja   { background:#f5f5f5; color:#666; border:1px solid #ccc; }
+.strength.nula   { background:#f9f9f9; color:#999; border:1px solid #ddd; }
+
+/* INTERPRETATION */
+.interp-box { background:var(--blue-bg); border:1px solid #b8d0f5; border-left:4px solid var(--blue); border-radius:7px; padding:16px 18px; margin-bottom:16px; }
+.interp-title { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--blue); margin-bottom:8px; }
+.interp-text { font-size:13.5px; line-height:1.75; color:var(--ink); }
+
+/* BAR CHART */
+.bar-section { margin-bottom:16px; }
+.bar-label { font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+.bar-row { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+.bar-name { font-size:12px; width:80px; flex-shrink:0; }
+.bar-track { flex:1; background:var(--cream); border-radius:4px; height:18px; overflow:hidden; position:relative; }
+.bar-fill { height:100%; border-radius:4px; transition:width .6s ease; }
+.bar-fill.pos { background:linear-gradient(90deg,#1e6b45,#3da06a); }
+.bar-fill.neg { background:linear-gradient(90deg,#8b1a1a,#c43c3c); }
+.bar-num { font-family:'JetBrains Mono',monospace; font-size:12px; width:60px; text-align:right; flex-shrink:0; font-weight:600; }
+
+.footer { text-align:center; font-size:12px; color:var(--muted); font-style:italic; margin-top:8px; padding-top:14px; border-top:1px solid var(--border); }
+
+@media(max-width:780px){
+  .main-grid { grid-template-columns:1fr; }
+  .corr-grid { grid-template-columns:1fr; }
+  .summary-bar { grid-template-columns:1fr 1fr; }
+  header { padding:22px 18px; }
+  .wrap { padding:0 14px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hi">
+    <div class="tag">Estadistica &middot; Correlacion Bivariada</div>
+    <h1>Calculadora de <em>Correlacion</em></h1>
+    <p class="sub">Pearson &middot; Spearman &middot; Kendall Tau-B &middot; p-valor &middot; Hasta 250 pares</p>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="main-grid">
+
+  <!-- PANEL IZQUIERDO -->
+  <div>
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-head-title">Ingreso de datos</div>
+        <div class="panel-head-sub">Un par por linea, separados por coma o espacio</div>
+      </div>
+      <div class="panel-body">
+        <textarea class="data-textarea" id="data-input"
+          placeholder="4, 5&#10;4, 2&#10;5, 3&#10;4, 2&#10;4, 5&#10;5, 3&#10;3, 5&#10;4, 5&#10;3, 4&#10;5, 5"
+          oninput="contarPares()"></textarea>
+        <div class="data-hint">Ejemplo: <code>4, 5</code> o <code>4 5</code> por linea</div>
+        <div class="data-count" id="data-count">0 pares ingresados</div>
+
+        <!-- GENERADOR -->
+        <div class="gen-box">
+          <div class="gen-title">&#9881; Generador de datos aleatorios</div>
+          <div class="gen-n-row">
+            <div class="gen-n-label">N de pares:</div>
+            <input class="gen-n-input" id="gen-n" type="number" value="20" min="5" max="250">
+          </div>
+          <div class="gen-row">
+            <div>
+              <div class="gen-label">Significancia:</div>
+              <select class="gen-select" id="gen-sig">
+                <option value="sig">p &lt; 0.05 (Acepta H1)</option>
+                <option value="nosig">p &gt; 0.05 (Rechaza H1)</option>
+              </select>
+            </div>
+            <div>
+              <div class="gen-label">Fuerza:</div>
+              <select class="gen-select" id="gen-fuerza">
+                <option value="alta">Alta (0.70 - 1.00)</option>
+                <option value="media">Media (0.40 - 0.69)</option>
+                <option value="baja">Baja (0.10 - 0.39)</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-gen-data" onclick="generarDatos()">&#9881; Generar datos</button>
+            <button class="btn-clear" onclick="limpiar()">Limpiar</button>
+          </div>
+        </div>
+
+        <button class="btn-calc" style="margin-top:14px" onclick="calcular()">
+          &#8811; &nbsp;Calcular correlaciones
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL DERECHO -->
+  <div>
+    <div class="panel" style="min-height:420px;">
+      <div class="panel-head">
+        <div class="panel-head-title">Resultados</div>
+        <div class="panel-head-sub">Pearson r &middot; Spearman rho &middot; Kendall Tau-B &middot; alpha = 0.05</div>
+      </div>
+      <div class="panel-body">
+
+        <div class="error-alert" id="error-alert">
+          <div class="error-alert-title" id="err-title">Error</div>
+          <div class="error-alert-msg" id="err-msg"></div>
+        </div>
+
+        <div id="results-empty" class="results-empty">
+          <div class="big">&#8767;</div>
+          Ingresa pares de datos y presiona<br><strong>Calcular correlaciones</strong>
+        </div>
+
+        <div id="results-content" style="display:none">
+          <!-- SUMMARY -->
+          <div class="summary-bar" id="summary-bar"></div>
+          <!-- CORR CARDS -->
+          <div class="corr-grid" id="corr-grid"></div>
+          <!-- BAR CHART -->
+          <div class="bar-section">
+            <div class="bar-label">Comparacion de coeficientes</div>
+            <div id="bar-chart"></div>
+          </div>
+          <!-- INTERPRETATION -->
+          <div class="interp-box">
+            <div class="interp-title">&#128214; Interpretacion estadistica</div>
+            <div class="interp-text" id="interp-text"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div><!-- end main-grid -->
+
+<div class="footer" style="margin-top:18px;">
+  Correlacion bivariada &middot; alpha = 0.05 (Ciencias Sociales) &middot; Implementacion JS puro
+</div>
+</div>
+
+<script>
+/* =========================================================
+   UTILIDADES ESTADISTICAS
+   ========================================================= */
+
+// Funcion de distribucion acumulada normal estandar (aproximacion Zelen & Severo)
+function normalCDF(z) {
+  var t = 1 / (1 + 0.2316419 * Math.abs(z));
+  var d = 0.3989422820 * Math.exp(-z * z / 2);
+  var p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.7814779 + t * (-1.8212560 + t * 1.3302744))));
+  return z > 0 ? 1 - p : p;
+}
+
+// p-valor de distribucion t con df grados de libertad (dos colas)
+function pValueT(t, df) {
+  // Aproximacion de la distribucion t via integracion numerica (regularized incomplete beta)
+  var x = df / (df + t * t);
+  var p = incompleteBeta(df / 2, 0.5, x);
+  return Math.min(1, p);
+}
+
+// Funcion beta incompleta regularizada (aproximacion para calculo de p-valor t)
+function incompleteBeta(a, b, x) {
+  if (x < 0 || x > 1) return 0;
+  if (x === 0) return 0;
+  if (x === 1) return 1;
+  var lbeta = lgamma(a) + lgamma(b) - lgamma(a + b);
+  var front = Math.exp(Math.log(x) * a + Math.log(1 - x) * b - lbeta) / a;
+  return front * betaCF(a, b, x);
+}
+
+function betaCF(a, b, x) {
+  var maxIter = 200, eps = 3e-7;
+  var qab = a + b, qap = a + 1, qam = a - 1;
+  var c = 1, d = 1 - qab * x / qap;
+  if (Math.abs(d) < 1e-30) d = 1e-30;
+  d = 1 / d; var h = d;
+  for (var m = 1; m <= maxIter; m++) {
+    var m2 = 2 * m;
+    var aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30;
+    c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+    d = 1 / d; h *= d * c;
+    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30;
+    c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+    d = 1 / d; var del = d * c; h *= del;
+    if (Math.abs(del - 1) < eps) break;
+  }
+  return h;
+}
+
+function lgamma(x) {
+  var cof = [76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];
+  var y = x, tmp = x + 5.5, ser = 1.000000000190015;
+  tmp -= (x + 0.5) * Math.log(tmp);
+  for (var j=0;j<6;j++) ser += cof[j] / ++y;
+  return -tmp + Math.log(2.5066282746310005 * ser / x);
+}
+
+// p-valor de distribucion normal (dos colas)
+function pValueZ(z) {
+  return 2 * (1 - normalCDF(Math.abs(z)));
+}
+
+/* =========================================================
+   PEARSON
+   ========================================================= */
+function pearson(X, Y) {
+  var n = X.length;
+  var mx = mean(X), my = mean(Y);
+  var num = 0, dx2 = 0, dy2 = 0;
+  for (var i = 0; i < n; i++) {
+    var dx = X[i] - mx, dy = Y[i] - my;
+    num += dx * dy; dx2 += dx * dx; dy2 += dy * dy;
+  }
+  var r = num / Math.sqrt(dx2 * dy2);
+  if (isNaN(r)) r = 0;
+  r = Math.max(-1, Math.min(1, r));
+  var tStat = r * Math.sqrt(n - 2) / Math.sqrt(1 - r * r);
+  var p = n > 2 ? pValueT(Math.abs(tStat), n - 2) : 1;
+  return { r: r, t: tStat, p: p };
+}
+
+/* =========================================================
+   SPEARMAN
+   ========================================================= */
+function rankArray(arr) {
+  var indexed = arr.map(function(v, i){ return {v:v, i:i}; });
+  indexed.sort(function(a, b){ return a.v - b.v; });
+  var ranks = new Array(arr.length);
+  var i = 0;
+  while (i < indexed.length) {
+    var j = i;
+    while (j < indexed.length - 1 && indexed[j+1].v === indexed[j].v) j++;
+    var avgRank = (i + j) / 2 + 1;
+    for (var k = i; k <= j; k++) ranks[indexed[k].i] = avgRank;
+    i = j + 1;
+  }
+  return ranks;
+}
+
+function spearman(X, Y) {
+  var rx = rankArray(X), ry = rankArray(Y);
+  var res = pearson(rx, ry);
+  return { r: res.r, t: res.t, p: res.p };
+}
+
+/* =========================================================
+   KENDALL TAU-B
+   ========================================================= */
+function kendallTauB(X, Y) {
+  var n = X.length;
+  var C = 0, D = 0, tx = 0, ty = 0;
+  for (var i = 0; i < n; i++) {
+    for (var j = i + 1; j < n; j++) {
+      var sx = Math.sign(X[j] - X[i]);
+      var sy = Math.sign(Y[j] - Y[i]);
+      if (sx === 0 && sy === 0) { tx++; ty++; }
+      else if (sx === 0) tx++;
+      else if (sy === 0) ty++;
+      else if (sx === sy) C++;
+      else D++;
+    }
+  }
+  var denom = Math.sqrt((C + D + tx) * (C + D + ty));
+  var tau = denom === 0 ? 0 : (C - D) / denom;
+  // Varianza y Z para p-valor
+  var pairs = n * (n - 1) / 2;
+  var v0 = n * (n - 1) * (2 * n + 5);
+  var vt = tx * (tx - 1) * (2 * tx + 5);
+  var vy = ty * (ty - 1) * (2 * ty + 5);
+  var v = (v0 - vt - vy) / 18;
+  var z = v > 0 ? (C - D) / Math.sqrt(v) : 0;
+  var p = pValueZ(z);
+  return { r: tau, z: z, p: p };
+}
+
+/* =========================================================
+   AUXILIARES
+   ========================================================= */
+function mean(arr) {
+  return arr.reduce(function(s,v){ return s+v; }, 0) / arr.length;
+}
+
+function parsearDatos() {
+  var raw = document.getElementById('data-input').value.trim();
+  if (!raw) return null;
+  var lineas = raw.split('\n').filter(function(l){ return l.trim() !== ''; });
+  var X = [], Y = [];
+  for (var i = 0; i < lineas.length; i++) {
+    var parts = lineas[i].trim().split(/[\s,;]+/);
+    if (parts.length < 2) return { error: 'Linea ' + (i+1) + ' no tiene dos valores: "' + lineas[i] + '"' };
+    var x = parseFloat(parts[0]), y = parseFloat(parts[1]);
+    if (isNaN(x) || isNaN(y)) return { error: 'Linea ' + (i+1) + ' contiene valores no numericos: "' + lineas[i] + '"' };
+    X.push(x); Y.push(y);
+  }
+  if (X.length < 4) return { error: 'Se necesitan al menos 4 pares de datos para calcular correlacion.' };
+  if (X.length > 250) return { error: 'Maximo 250 pares de datos.' };
+  return { X: X, Y: Y };
+}
+
+function contarPares() {
+  var raw = document.getElementById('data-input').value.trim();
+  var n = raw ? raw.split('\n').filter(function(l){ return l.trim()!==''; }).length : 0;
+  document.getElementById('data-count').textContent = n + ' par' + (n===1?'':'es') + ' ingresado' + (n===1?'':'s');
+}
+
+function limpiar() {
+  document.getElementById('data-input').value = '';
+  contarPares();
+  document.getElementById('results-empty').style.display = 'flex';
+  document.getElementById('results-content').style.display = 'none';
+  document.getElementById('error-alert').style.display = 'none';
+}
+
+function fmtNum(v, dec) {
+  dec = dec === undefined ? 4 : dec;
+  return v.toFixed(dec);
+}
+
+function fuerza(r) {
+  var a = Math.abs(r);
+  if (a >= 0.70) return { label:'Alta', cls:'alta' };
+  if (a >= 0.40) return { label:'Media', cls:'media' };
+  if (a >= 0.10) return { label:'Baja', cls:'baja' };
+  return { label:'Nula / Muy baja', cls:'nula' };
+}
+
+function signo(r) { return r >= 0 ? 'positiva' : 'negativa'; }
+
+/* =========================================================
+   CALCULAR
+   ========================================================= */
+function calcular() {
+  document.getElementById('error-alert').style.display = 'none';
+  var parsed = parsearDatos();
+  if (!parsed || parsed.error) {
+    document.getElementById('err-title').textContent = 'Error en los datos';
+    document.getElementById('err-msg').textContent   = parsed ? parsed.error : 'Ingresa datos validos.';
+    document.getElementById('error-alert').style.display = 'block';
+    document.getElementById('results-empty').style.display = 'none';
+    document.getElementById('results-content').style.display = 'none';
+    return;
+  }
+  var X = parsed.X, Y = parsed.Y, n = X.length;
+
+  var pr = pearson(X, Y);
+  var sp = spearman(X, Y);
+  var kt = kendallTauB(X, Y);
+
+  // SUMMARY
+  var smx = mean(X).toFixed(3), smy = mean(Y).toFixed(3);
+  document.getElementById('summary-bar').innerHTML =
+    sumItem('N de pares', n) +
+    sumItem('Media X', smx) +
+    sumItem('Media Y', smy);
+
+  // CORR CARDS
+  document.getElementById('corr-grid').innerHTML =
+    corrCard('pearson',  'Pearson',          'r',   pr.r, pr.p, 'r = ' + fmtNum(pr.t) + ' (t)') +
+    corrCard('spearman', 'Spearman',         'rho', sp.r, sp.p, 'rho = ' + fmtNum(sp.r)) +
+    corrCard('kendall',  'Kendall Tau-B',    'tau', kt.r, kt.p, 'Z = ' + fmtNum(kt.z));
+
+  // BAR CHART
+  document.getElementById('bar-chart').innerHTML =
+    barRow('Pearson r', pr.r) +
+    barRow('Spearman rho', sp.r) +
+    barRow('Kendall tau', kt.r);
+
+  // INTERPRETATION
+  var fPearson = fuerza(pr.r);
+  var decPearson = pr.p < 0.05 ? 'SE ACEPTA H1' : 'SE RECHAZA H1';
+  var dirPearson = signo(pr.r);
+  var texto = 'Con <strong>n = ' + n + '</strong> pares de datos, el analisis muestra que:\n\n';
+  texto += 'La correlacion de <strong>Pearson (r = ' + fmtNum(pr.r,3) + ')</strong> indica una relacion <strong>' + fuerza(pr.r).label.toLowerCase() + ' y ' + dirPearson + '</strong> entre ambas variables. ';
+  texto += 'Con <strong>p = ' + fmtNum(pr.p,4) + '</strong>, ';
+  texto += pr.p < 0.05 ?
+    'este valor es <strong>menor a 0.05</strong>, por lo tanto <strong>se acepta H1</strong>: existe una correlacion estadisticamente significativa.' :
+    'este valor es <strong>mayor a 0.05</strong>, por lo tanto <strong>se rechaza H1</strong>: no existe evidencia estadistica de correlacion significativa.';
+
+  texto += ' Spearman (rho = ' + fmtNum(sp.r,3) + ', p = ' + fmtNum(sp.p,4) + ') y Kendall Tau-B (tau = ' + fmtNum(kt.r,3) + ', p = ' + fmtNum(kt.p,4) + ') ';
+  var todosAcep = pr.p < 0.05 && sp.p < 0.05 && kt.p < 0.05;
+  var todosRech = pr.p >= 0.05 && sp.p >= 0.05 && kt.p >= 0.05;
+  texto += todosAcep ? 'confirman este resultado: los tres metodos coinciden en la existencia de correlacion significativa.' :
+           todosRech ? 'coinciden en la ausencia de correlacion significativa.' :
+           'muestran resultados mixtos entre los tres metodos, lo que sugiere prudencia en la interpretacion.';
+
+  document.getElementById('interp-text').innerHTML = texto;
+
+  document.getElementById('results-empty').style.display   = 'none';
+  document.getElementById('results-content').style.display = 'block';
+}
+
+function sumItem(k, v) {
+  return '<div class="summ-item"><div class="summ-key">' + k + '</div><div class="summ-val">' + v + '</div></div>';
+}
+
+function corrCard(cls, nombre, simbolo, r, p, extra) {
+  var f = fuerza(r);
+  var dec = p < 0.0001 ? '< 0.0001' : p.toFixed(4);
+  var decH = p < 0.05 ?
+    '<span class="decision acepta">&#10003; Se acepta H1</span>' :
+    '<span class="decision rechaza">&#10007; Se rechaza H1</span>';
+  var color = Math.abs(r) >= 0.7 ? '#c9a84c' : Math.abs(r) >= 0.4 ? '#4a90d9' : '#aaa';
+  return '<div class="corr-card">' +
+    '<div class="corr-card-head ' + cls + '">' +
+      '<div class="corr-card-name">' + simbolo + '</div>' +
+      '<div class="corr-card-full">' + nombre + '</div>' +
+    '</div>' +
+    '<div class="corr-card-body">' +
+      '<div class="corr-val" style="color:' + color + '">' + (r >= 0 ? '+' : '') + r.toFixed(3) + '</div>' +
+      '<div class="corr-pval">p-valor: <span>' + dec + '</span></div>' +
+      decH +
+      '<br><span class="strength ' + f.cls + '">' + f.label + '</span>' +
+    '</div>' +
+  '</div>';
+}
+
+function barRow(nombre, r) {
+  var pct = Math.round(Math.abs(r) * 100);
+  var cls = r >= 0 ? 'pos' : 'neg';
+  var color = Math.abs(r) >= 0.7 ? '#c9a84c' : Math.abs(r) >= 0.4 ? '#4a90d9' : '#aaa';
+  return '<div class="bar-row">' +
+    '<div class="bar-name" style="font-size:12px">' + nombre + '</div>' +
+    '<div class="bar-track">' +
+      '<div class="bar-fill ' + cls + '" style="width:' + pct + '%;background:' + color + '"></div>' +
+    '</div>' +
+    '<div class="bar-num" style="color:' + color + '">' + (r>=0?'+':'') + r.toFixed(3) + '</div>' +
+  '</div>';
+}
+
+/* =========================================================
+   GENERADOR DE DATOS ALEATORIOS
+   ========================================================= */
+function randNormal() {
+  var u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+function generarDatos() {
+  var n      = Math.min(250, Math.max(5, parseInt(document.getElementById('gen-n').value) || 20));
+  var sig    = document.getElementById('gen-sig').value;
+  var fuerz  = document.getElementById('gen-fuerza').value;
+
+  // Definir rango de correlacion objetivo
+  var rMin, rMax;
+  if (sig === 'nosig') {
+    // Correlacion baja/nula para que no sea significativa
+    rMin = 0.00; rMax = 0.15;
+  } else {
+    if (fuerz === 'alta')  { rMin = 0.72; rMax = 0.95; }
+    if (fuerz === 'media') { rMin = 0.42; rMax = 0.68; }
+    if (fuerz === 'baja')  { rMin = 0.22; rMax = 0.38; }
+  }
+
+  // Correlacion objetivo aleatoria dentro del rango
+  var rObj = rMin + Math.random() * (rMax - rMin);
+  // Signo aleatorio (50% negativo)
+  if (Math.random() < 0.5) rObj = -rObj;
+
+  // Generar datos con Box-Muller bivariado
+  var escala = fuerz === 'alta' ? 5 : fuerz === 'media' ? 4 : 3;
+  var base   = 3;
+  var X = [], Y = [];
+  for (var i = 0; i < n; i++) {
+    var z1 = randNormal(), z2 = randNormal();
+    var x = z1;
+    var y = rObj * z1 + Math.sqrt(1 - rObj * rObj) * z2;
+    // Escalar a rango razonable (1-10 redondeado a 1 decimal)
+    var xv = Math.round((x * escala + base + escala) * 10) / 10;
+    var yv = Math.round((y * escala + base + escala) * 10) / 10;
+    xv = Math.max(1, Math.min(10, xv));
+    yv = Math.max(1, Math.min(10, yv));
+    X.push(xv); Y.push(yv);
+  }
+
+  // Escribir en textarea
+  var lineas = [];
+  for (var j = 0; j < n; j++) lineas.push(X[j] + ', ' + Y[j]);
+  document.getElementById('data-input').value = lineas.join('\n');
+  contarPares();
+  calcular();
+}
+
+// Inicializar contador
+contarPares();
+</script>
+</body>
+</html>
